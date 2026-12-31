@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS engineer_skills (
 
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
+    tenant_id TEXT,
     customer_id TEXT NOT NULL,
     title TEXT NOT NULL,
     description TEXT NOT NULL,
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     ),
     scheduled_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT,
     FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE,
     FOREIGN KEY (assigned_engineer_id) REFERENCES engineers (id) ON DELETE SET NULL
 );

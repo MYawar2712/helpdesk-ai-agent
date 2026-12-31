@@ -32,6 +32,7 @@ def conn() -> sqlite3.Connection:
     connection.execute(
         """CREATE TABLE jobs (
             id TEXT PRIMARY KEY,
+            tenant_id TEXT,
             customer_id TEXT NOT NULL,
             title TEXT NOT NULL,
             description TEXT NOT NULL,
@@ -41,7 +42,8 @@ def conn() -> sqlite3.Connection:
             service_area TEXT,
             required_skill TEXT,
             scheduled_at TEXT,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT
         )"""
     )
     connection.execute(

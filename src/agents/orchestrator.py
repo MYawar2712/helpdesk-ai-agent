@@ -28,6 +28,12 @@ from agents.state import MultiAgentState
 from agents.supervisor import DEFAULT_MAX_ITERATIONS, SupervisorAgent
 from agents.tools import KnowledgeRetriever, ToolRegistry, build_tool_registry
 from agents.triage import TriageAgent
+from guardrails.checks import (
+    apply_output_guardrails,
+    build_refusal_state,
+    check_input,
+    check_output,
+)
 from hitl.graph_gate import PENDING_MESSAGE as PENDING_APPROVAL_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -152,20 +158,30 @@ class MultiAgentHelpdesk:
                 )
             raise ValueError("customer_id is required for the multi-agent workflow")
 
+        # Unsafe input stops here, before triage, tools or approvals can run.
+        inbound = check_input(ticket_text)
+        if not inbound.allowed:
+            return build_refusal_state(
+                redacted_text=inbound.redacted_text,
+                reason=inbound.reason,
+                category=inbound.category,
+                pii_types=inbound.pii_types,
+            )
+
         conversation_id = email_thread_id or customer_id
         ctx = self._build_context(
             conversation_id=conversation_id,
             customer_id=customer_id,
             tenant_id=tenant_id,
         )
-        initial: MultiAgentState = {"user_message": ticket_text}
+        initial: MultiAgentState = {"user_message": inbound.redacted_text}
         try:
             result = self.workflow.invoke(initial, ctx)
         finally:
             # Per-turn configuration holds a short-lived database session; it is
             # released here so concurrent conversations cannot exhaust the pool.
             self._release_context(ctx)
-        return self._to_public_state(result)
+        return self._guard_output(self._to_public_state(result))
 
     def resume(
         self,
@@ -190,7 +206,7 @@ class MultiAgentHelpdesk:
             state = self.workflow.resume(ctx, decision)
         finally:
             self._release_context(ctx)
-        return self._to_public_state(state)
+        return self._guard_output(self._to_public_state(state))
 
     def pending_snapshot(
         self, *, conversation_id: str, customer_id: str, tenant_id: str | None = None
@@ -240,6 +256,19 @@ class MultiAgentHelpdesk:
             ),
             tool_registry=self.tools,
         )
+
+    @staticmethod
+    def _guard_output(state: dict[str, Any]) -> dict[str, Any]:
+        """Check the reply before it reaches the customer."""
+
+        action = (state.get("agent_result") or {}).get("action_taken")
+        outbound = check_output(
+            state["final_response"],
+            state={**state, "tool_result": {"action": action} if action else {}},
+        )
+        guarded = apply_output_guardrails(state, outbound)
+        guarded["response"] = guarded["final_response"]
+        return guarded
 
     @staticmethod
     def _to_public_state(state: MultiAgentState) -> dict[str, Any]:

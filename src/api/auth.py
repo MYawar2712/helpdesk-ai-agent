@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,7 @@ from api.schemas import LoginRequest, RegisterRequest, TokenResponse, UserRespon
 from auth.rbac import Role
 from core.config import Settings, get_settings
 from core.security import create_access_token, hash_password, verify_password
-from db.models import Tenant, User
+from db.models import Customer, Tenant, User
 from db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -54,6 +54,7 @@ def register(
     - Validates that the email is unique within the platform.
     - When a ``tenant_id`` is provided, confirms the tenant exists and is active.
     - Stores only the bcrypt hash of the supplied password.
+    - Never grants a staff role, whatever role the payload asks for.
     """
     # 1. Verify tenant when provided (never trust a client-supplied ID blindly).
     if payload.tenant_id is not None:
@@ -69,17 +70,27 @@ def register(
                 detail="Cannot register under an inactive tenant.",
             )
 
+        # A sign-up proves nothing about who owns the address, so it must not
+        # claim an existing customer's records.
+        known_customer = db.scalar(
+            select(Customer.id).where(
+                Customer.tenant_id == tenant.id,
+                func.lower(Customer.email) == payload.email.lower(),
+            )
+        )
+        if known_customer is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Ask the company to create an account for this email.",
+            )
+
     # 2. Hash the password before touching the database.
     password_hash = hash_password(payload.password)
 
     # 3. Enforce default non-privileged role for self-registration
+    # Staff and agent accounts are created by an administrator via POST /users.
     requested_role = payload.role.upper()
-    if requested_role in (Role.PLATFORM_ADMIN.value, Role.TENANT_ADMIN.value):
-        assigned_role = (
-            Role.CUSTOMER.value if payload.tenant_id else Role.SUPPORT_AGENT.value
-        )
-    else:
-        assigned_role = requested_role
+    assigned_role = "USER" if requested_role == "USER" else Role.CUSTOMER.value
 
     # 4. Persist the new user.
     user = User(

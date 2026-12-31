@@ -18,6 +18,7 @@ class DashboardSummaryResponse(BaseModel):
     active_jobs: int = Field(ge=0)
     pending_invoices: int = Field(ge=0)
     available_engineers: int = Field(ge=0)
+    pending_approvals: int = Field(default=0, ge=0)
 
 
 # ── Customer DTOs ─────────────────────────────────────────────────────────────

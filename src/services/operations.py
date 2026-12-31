@@ -424,7 +424,7 @@ class HelpdeskOperationsService:
                     {"previous_status": j["status"]},
                 )
             self.connection.commit()
-        return [dict(j) for j in jobs]
+        return [{**dict(j), "status": "cancelled"} for j in jobs]
 
     def find_best_engineer(
         self, *, required_skill: str, service_area: str

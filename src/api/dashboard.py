@@ -8,10 +8,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from agents.actions import ApprovalStatus
 from api.dto import DashboardSummaryResponse
 from auth.dependencies import require_permission
 from auth.rbac import Permission
-from db.models import Customer, Engineer, Invoice, Job, Ticket, User
+from db.models import ApprovalRequest, Customer, Engineer, Invoice, Job, Ticket, User
 from db.session import get_db
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -48,12 +49,12 @@ def get_dashboard_summary(
         or 0
     )
 
-    # 3. Active Jobs (status in ['pending', 'assigned', 'in_progress'])
+    # 3. Active Jobs (booked or under way)
     active_jobs_count = (
         db.scalar(
             select(func.count(Job.id)).where(
                 Job.tenant_id == t_id,
-                Job.status.in_(["pending", "assigned", "in_progress"]),
+                Job.status.in_(["pending", "scheduled", "assigned", "in_progress"]),
             )
         )
         or 0
@@ -81,10 +82,22 @@ def get_dashboard_summary(
         or 0
     )
 
+    # 6. Pending Approvals
+    pending_approvals_count = (
+        db.scalar(
+            select(func.count(ApprovalRequest.id)).where(
+                ApprovalRequest.tenant_id == t_id,
+                ApprovalRequest.status == ApprovalStatus.PENDING.value,
+            )
+        )
+        or 0
+    )
+
     return DashboardSummaryResponse(
         customers=cust_count,
         open_tickets=open_tickets_count,
         active_jobs=active_jobs_count,
         pending_invoices=pending_invoices_count,
         available_engineers=avail_engineers_count,
+        pending_approvals=pending_approvals_count,
     )

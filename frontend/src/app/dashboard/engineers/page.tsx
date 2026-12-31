@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState } from "@/components/dashboard";
+import { DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState } from "@/components/dashboard";
 
 interface Engineer {
   id: string;
@@ -66,11 +66,11 @@ export default function EngineersPage() {
     { key: "created_at", header: "Created", render: (e: Engineer) => new Date(e.created_at).toLocaleDateString() },
   ];
 
-  if (loading) return <DashboardLayout><LoadingState message="Loading engineers..." /></DashboardLayout>;
-  if (error) return <DashboardLayout><ErrorState message={error} onRetry={fetchEngineers} /></DashboardLayout>;
+  if (loading) return <><LoadingState message="Loading engineers..." /></>;
+  if (error) return <><ErrorState message={error} onRetry={fetchEngineers} /></>;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div><h1 className="text-2xl font-bold text-gray-900">Engineers</h1><p className="text-gray-600 mt-1">Manage engineering staff</p></div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -89,6 +89,6 @@ export default function EngineersPage() {
           <Pagination currentPage={page} totalPages={Math.ceil(total/25)} onPageChange={setPage} showPageSize pageSize={25} onPageSizeChange={setPageSize} />
         </div>
         </div>
-      </DashboardLayout>
+      </>
   );
 }

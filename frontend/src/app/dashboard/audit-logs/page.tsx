@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, SearchInput, FilterSelect, DateRangePicker, Pagination, LoadingState, ErrorState, StatusBadge } from "@/components/dashboard";
+import { DataTable, SearchInput, FilterSelect, DateRangePicker, Pagination, LoadingState, ErrorState, StatusBadge } from "@/components/dashboard";
 
 interface AuditLog {
   id: string;
@@ -54,27 +54,27 @@ export default function AuditLogsPage() {
   useEffect(() => { fetchLogs(); }, [page, pageSize, search, actionFilter, resourceFilter, dateFrom, dateTo]);
 
   const columns = [
-    { key: "id", header: "ID", render: (l: AuditLog) => <code className="text-sm">{l.id}</code> },
+    { key: "id", header: "ID", render: (l: AuditLog) => <code className="text-sm" title={l.id}>{l.id.slice(0, 8)}</code> },
     { key: "action", header: "Action" },
     { key: "resource_type", header: "Resource Type" },
-    { key: "resource_id", header: "Resource ID", render: (l: AuditLog) => <code className="text-sm">{l.resource_id}</code> },
+    { key: "resource_id", header: "Resource ID", render: (l: AuditLog) => <code className="text-sm" title={l.resource_id}>{l.resource_id?.length === 36 ? l.resource_id.slice(0, 8) : l.resource_id}</code> },
     { key: "result", header: "Result", render: (l: AuditLog) => l.result ? <StatusBadge status={l.result} /> : "—" },
-    { key: "actor_user_id", header: "Actor", render: (l: AuditLog) => l.actor_user_id ? <code className="text-sm">{l.actor_user_id}</code> : "System" },
+    { key: "actor_user_id", header: "Actor", render: (l: AuditLog) => l.actor_user_id ? <code className="text-sm" title={l.actor_user_id}>{l.actor_user_id.slice(0, 8)}</code> : "System" },
     { key: "created_at", header: "Time", render: (l: AuditLog) => new Date(l.created_at).toLocaleString() },
     { key: "metadata", header: "Details", render: (l: AuditLog) => l.metadata ? (
       <button className="text-blue-600 hover:underline text-sm" onClick={() => alert(JSON.stringify(l.metadata, null, 2))}>View</button>
     ) : "—" },
   ];
 
-  if (loading) return <DashboardLayout><LoadingState message="Loading audit logs..." /></DashboardLayout>;
-  if (error) return <DashboardLayout><ErrorState message={error} onRetry={fetchLogs} /></DashboardLayout>;
+  if (loading) return <><LoadingState message="Loading audit logs..." /></>;
+  if (error) return <><ErrorState message={error} onRetry={fetchLogs} /></>;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div><h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1><p className="text-gray-600 mt-1">View system audit trail (read-only)</p></div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 mb-6">
             <SearchInput value={search} onChange={setSearch} placeholder="Search logs..." />
             <FilterSelect label="Action" options={[{value:"",label:"All"}]} value={actionFilter} onChange={setActionFilter} />
             <FilterSelect label="Resource" options={[{value:"",label:"All"}]} value={resourceFilter} onChange={setResourceFilter} />
@@ -84,6 +84,6 @@ export default function AuditLogsPage() {
           <Pagination currentPage={page} totalPages={Math.ceil(total/pageSize)} onPageChange={setPage} showPageSize pageSize={pageSize} onPageSizeChange={setPageSize} />
         </div>
         </div>
-      </DashboardLayout>
+      </>
   );
 }

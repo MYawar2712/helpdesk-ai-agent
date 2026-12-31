@@ -2,17 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, PriorityBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState } from "@/components/dashboard";
+import { DataTable, StatusBadge, PriorityBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState } from "@/components/dashboard";
 
 interface Ticket {
   id: string;
   tenant_id: string;
   customer_id: string;
-  title: string;
-  description: string;
+  intent: string;
   status: string;
   priority: string;
-  category: string;
   created_at: string;
   updated_at: string;
   handled_by?: string;
@@ -86,34 +84,33 @@ export default function TicketsPage() {
 
   const columns = [
     { key: "id", header: "ID", render: (t: Ticket) => <code className="text-sm">{t.id}</code> },
-    { key: "title", header: "Title" },
+    { key: "intent", header: "Topic", render: (t: Ticket) => t.intent.toLowerCase().replaceAll("_", " ") },
     { key: "status", header: "Status", render: (t: Ticket) => <StatusBadge status={t.status} /> },
     { key: "priority", header: "Priority", render: (t: Ticket) => <PriorityBadge priority={t.priority} /> },
-    { key: "category", header: "Category" },
     { key: "customer_id", header: "Customer" },
     { key: "created_at", header: "Created", render: (t: Ticket) => new Date(t.created_at).toLocaleDateString() },
   ];
 
   if (loading) {
     return (
-      <DashboardLayout>
+      <>
         <LoadingState message="Loading tickets..." />
-      </DashboardLayout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <DashboardLayout>
+      <>
         <ErrorState message={error} onRetry={fetchTickets} />
-      </DashboardLayout>
+      </>
     );
   }
 
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -127,7 +124,7 @@ export default function TicketsPage() {
             <SearchInput value={search} onChange={setSearch} placeholder="Search tickets..." />
             <FilterSelect label="Status" options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
             <FilterSelect label="Priority" options={PRIORITY_OPTIONS} value={priorityFilter} onChange={setPriorityFilter} />
-            <div className="flex items-end">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label>
               <select
                 value={pageSize}
@@ -150,7 +147,6 @@ export default function TicketsPage() {
             columns={columns}
             keyExtractor={(t) => t.id}
             emptyMessage="No tickets found"
-            onRowClick={(ticket) => window.open(`/dashboard/tickets/${ticket.id}`, "_blank")}
           />
 
           <Pagination
@@ -163,6 +159,6 @@ export default function TicketsPage() {
           />
         </div>
       </div>
-      </DashboardLayout>
+      </>
   );
 }

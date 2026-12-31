@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from agents.actions import ApprovalStatus
 from auth.dependencies import require_permission, verify_tenant_access
 from auth.rbac import Permission
-from db.models import ApprovalRequest, Conversation, Message, User
+from db.models import ApprovalRequest, Conversation, Engineer, Job, Message, User
 from db.session import get_db
 from hitl.service import (
     ApprovalConflict,
@@ -26,6 +26,7 @@ from hitl.service import (
     ApprovalNotFound,
     ApprovalService,
 )
+from utils.date_parser import format_schedule_datetime, parse_natural_datetime
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -91,6 +92,63 @@ def _tenant_id(current_user: User) -> str:
 
 def _service(db: Session, current_user: User) -> ApprovalService:
     return ApprovalService(db)
+
+
+def _confirmation(row: ApprovalRequest) -> str:
+    """Tell the customer what actually happened to the approved request."""
+
+    if row.status != ApprovalStatus.EXECUTED.value:
+        return (
+            "Your request was approved, but we couldn't complete it automatically. "
+            "Our support team will follow up with you."
+        )
+    execution = row.execution_result or {}
+    if row.action_type != "create_job":
+        return execution.get("message") or "Your request has been completed."
+
+    parameters = (row.payload or {}).get("parameters") or {}
+    schedule = parse_natural_datetime(str(parameters.get("scheduled_at") or ""))
+    when = f" for {format_schedule_datetime(schedule)}" if schedule else ""
+    job_id = (execution.get("job") or {}).get("id")
+    booked = "scheduled" if schedule else "requested"
+    reference = f" Reference Job ID: {job_id}" if job_id else ""
+    return f"Your service visit has been {booked}{when}.{reference}"
+
+
+def _record_job_changes(db: Session, row: ApprovalRequest, customer_id: str) -> None:
+    """Copy the jobs an approved action changed into the dashboard's records.
+
+    The agents' tools work on their own operational store, so without this the
+    dashboard would keep showing the job as it was before the approval.
+    """
+
+    if row.status != ApprovalStatus.EXECUTED.value:
+        return
+    execution = row.execution_result or {}
+    changed = execution.get("cancelled_jobs") or [execution.get("job")]
+    for source in filter(None, changed):
+        job = db.get(Job, source["id"])
+        if job is None:
+            job = Job(
+                id=source["id"],
+                tenant_id=row.tenant_id,
+                customer_id=customer_id,
+                title=source["title"],
+                description=source["description"],
+            )
+            db.add(job)
+        elif job.tenant_id != row.tenant_id or job.customer_id != customer_id:
+            continue
+        job.status = source["status"]
+        job.priority = source["priority"]
+        if source.get("scheduled_at"):
+            scheduled = datetime.fromisoformat(source["scheduled_at"])
+            job.scheduled_at = (
+                scheduled if scheduled.tzinfo else scheduled.replace(tzinfo=UTC)
+            )
+        engineer = db.get(Engineer, source.get("assigned_engineer_id") or "")
+        if engineer is not None and engineer.tenant_id == row.tenant_id:
+            job.assigned_engineer_id = engineer.id
 
 
 def _handle(error: Exception) -> HTTPException:
@@ -183,51 +241,33 @@ def approve(
             row.review_comment = payload.comment[:2000]
             db.commit()
             db.refresh(row)
-        # Approving changes the database status, but the job is created only
-        # when the paused LangGraph thread is resumed with the same identity.
+        # The action runs when the paused conversation is resumed. Without a
+        # conversation there is nothing to resume, so the row stays APPROVED.
         conversation = db.get(Conversation, row.conversation_id)
+        if conversation is None:
+            return ApprovalResponse.from_model(row)
         agent = getattr(request.app.state, "agent", None)
-        if conversation is None or agent is None:
+        if agent is None:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="The paused agent workflow is unavailable.",
             )
-        resumed = agent.resume(
-            conversation_id=conversation.id,
-            customer_id=conversation.customer_id,
-            tenant_id=tenant_id,
-            decision={"approval_id": row.id, "decision": "approved"},
-        )
-        # The approval service persists the authoritative tool result. Read it
-        # back after resume; checkpoint state can contain a job_id from an
-        # earlier conversation turn.
-        db.refresh(row)
-        # Prefer the ID returned by this approved execution. The checkpoint
-        # may contain an older top-level job_id from an earlier turn.
-        result = resumed.get("agent_result") or {}
-        data = result.get("data") or {}
-        execution = row.execution_result or {}
-        job_id = (
-            (execution.get("job") or {}).get("id")
-            or data.get("job_id")
-            or (data.get("payload") or {}).get("job", {}).get("id")
-        )
-        parameters = (row.payload or {}).get("parameters") or {}
-        scheduled_at = parameters.get("scheduled_at")
-        schedule_text = ""
-        if scheduled_at:
-            from utils.date_parser import (
-                format_schedule_datetime,
-                parse_natural_datetime,
+        try:
+            agent.resume(
+                conversation_id=conversation.id,
+                customer_id=conversation.customer_id,
+                tenant_id=tenant_id,
+                decision={"approval_id": row.id, "decision": "approved"},
             )
-
-            parsed_schedule = parse_natural_datetime(str(scheduled_at))
-            if parsed_schedule:
-                schedule_text = f" for {format_schedule_datetime(parsed_schedule)}"
-        confirmation = (
-            f"Great news! Your service visit{schedule_text} has been successfully "
-            f"scheduled{f'. Reference Job ID: {job_id}' if job_id else '.'}"
-        )
+        except Exception:
+            db.refresh(row)
+            if row.status != ApprovalStatus.FAILED.value:
+                raise
+        # Read the outcome back from the approval: checkpoint state can still
+        # hold details from an earlier turn.
+        db.refresh(row)
+        _record_job_changes(db, row, conversation.customer_id)
+        confirmation = _confirmation(row)
         db.add(
             Message(
                 tenant_id=tenant_id,

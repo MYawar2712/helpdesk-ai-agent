@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, LoadingState, ErrorState } from "@/components/dashboard";
+import { LoadingState, ErrorState } from "@/components/dashboard";
 
 interface DashboardSummary {
   customers: number;
@@ -37,25 +37,25 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <DashboardLayout>
+      <>
         <LoadingState message="Loading dashboard..." />
-      </DashboardLayout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <DashboardLayout>
+      <>
         <ErrorState message={error} onRetry={() => window.location.reload()} />
-      </DashboardLayout>
+      </>
     );
   }
 
   if (!summary) {
     return (
-      <DashboardLayout>
+      <>
         <div className="text-center py-12 text-gray-500">No data available</div>
-      </DashboardLayout>
+      </>
     );
   }
 
@@ -69,7 +69,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         {/* Header */}
         <div>
@@ -78,7 +78,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {stats.map((stat) => (
             <div key={stat.label} className="bg-white rounded-xl border border-gray-200 p-6">
               <div className="flex items-center justify-between">
@@ -112,6 +112,6 @@ export default function DashboardPage() {
           </a>
         </div>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

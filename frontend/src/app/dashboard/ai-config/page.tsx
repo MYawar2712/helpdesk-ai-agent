@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, SearchInput, FilterSelect, LoadingState, ErrorState, Modal, Button, Input, Textarea } from "@/components/dashboard";
+import { DataTable, StatusBadge, SearchInput, FilterSelect, LoadingState, ErrorState, Modal, Button, Input, Textarea } from "@/components/dashboard";
 
 interface AIConfig {
   id: string;
@@ -103,11 +103,11 @@ export default function AIConfigPage() {
     finally { setSaving(false); }
   };
 
-  if (loading) return <DashboardLayout><LoadingState message="Loading configurations..." /></DashboardLayout>;
-  if (error) return <DashboardLayout><ErrorState message={error} onRetry={fetchConfigs} /></DashboardLayout>;
+  if (loading) return <><LoadingState message="Loading configurations..." /></>;
+  if (error) return <><ErrorState message={error} onRetry={fetchConfigs} /></>;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div><h1 className="text-2xl font-bold text-gray-900">AI Configuration</h1><p className="text-gray-600 mt-1">Manage agent instructions and settings</p></div>
@@ -167,6 +167,6 @@ export default function AIConfigPage() {
           </form>
         </Modal>
         </div>
-      </DashboardLayout>
+      </>
   );
 }

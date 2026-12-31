@@ -83,6 +83,12 @@ export function ChatWindow({ conversationId, messages, onNewMessage }: ChatWindo
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder="Type your message..."
             disabled={sending}
             rows={1}

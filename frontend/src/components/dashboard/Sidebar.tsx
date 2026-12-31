@@ -63,7 +63,7 @@ export function Sidebar() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 truncate">{user?.email}</p>
-              <p className="text-xs text-gray-500 capitalize">{user?.role?.toLowerCase()}</p>
+              <p className="text-xs text-gray-500 capitalize">{user?.role?.toLowerCase().replace("_", " ")}</p>
             </div>
           </div>
           <button

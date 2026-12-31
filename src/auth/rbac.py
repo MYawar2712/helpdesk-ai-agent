@@ -119,6 +119,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         Permission.AGENT_EXECUTE.value,
         Permission.APPROVAL_READ.value,
         Permission.APPROVAL_DECIDE.value,
+        Permission.CONVERSATION_READ.value,
         Permission.AUDIT_LOG_READ.value,
     },
     Role.SUPPORT_AGENT.value: {
@@ -139,6 +140,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         Permission.AGENT_EXECUTE.value,
         Permission.APPROVAL_READ.value,
         Permission.APPROVAL_DECIDE.value,
+        Permission.CONVERSATION_READ.value,
     },
     Role.AI_AGENT.value: {
         Permission.TICKET_READ.value,

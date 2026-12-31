@@ -48,6 +48,8 @@ def list_jobs(
     page_size: int = Query(default=20, ge=1, le=100),
     status_filter: str | None = Query(default=None, alias="status"),
     customer_id: str | None = Query(default=None),
+    search: str | None = Query(default=None, description="Search by ID or title"),
+    priority: str | None = Query(default=None),
 ) -> PaginatedResponse[JobResponse]:
     """List jobs scoped to current_user's tenant."""
     t_id = current_user.tenant_id
@@ -60,6 +62,12 @@ def list_jobs(
         query = query.where(Job.status == status_filter)
     if customer_id:
         query = query.where(Job.customer_id == customer_id)
+
+    if priority:
+        query = query.where(Job.priority == priority)
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(Job.id.ilike(pattern) | Job.title.ilike(pattern))
 
     count_query = select(func.count()).select_from(query.subquery())
     total = db.scalar(count_query) or 0

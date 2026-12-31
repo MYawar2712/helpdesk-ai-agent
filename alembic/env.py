@@ -11,6 +11,7 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
 )
 
+from core.config import get_settings  # noqa: E402
 from db.models import Base  # noqa: E402
 
 # this is the Alembic Config object
@@ -23,10 +24,8 @@ if config.config_file_name:
 # Set target metadata for 'autogenerate' support
 target_metadata = Base.metadata
 
-# Retrieve database URL from environment variable if available
-db_url = os.getenv(
-    "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/helpdesk_db"
-)
+# Migrate the same database the application uses (environment or .env).
+db_url = os.getenv("DATABASE_URL") or get_settings().database_url
 config.set_main_option("sqlalchemy.url", db_url)
 
 

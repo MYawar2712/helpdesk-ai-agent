@@ -158,9 +158,17 @@ def _rebuild_ai_configurations(*, day8: bool) -> None:
 
 
 def _ai_config_indexes(inspector: sa.Inspector) -> list[str]:
-    """Return index names currently defined on ``ai_configurations``."""
+    """Return index names currently defined on ``ai_configurations``.
 
-    return [index["name"] for index in inspector.get_indexes(_TABLE)]
+    PostgreSQL also lists the index behind each unique constraint. It cannot be
+    dropped on its own and goes away with the table, so it is skipped.
+    """
+
+    return [
+        index["name"]
+        for index in inspector.get_indexes(_TABLE)
+        if not index.get("duplicates_constraint")
+    ]
 
 
 def upgrade() -> None:

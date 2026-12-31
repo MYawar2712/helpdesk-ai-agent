@@ -395,7 +395,7 @@ class TestLogin:
         email, password = "payload_check@example.com", "GoodPassword1!"
         r = client.post(
             "/auth/register",
-            json={"email": email, "password": password, "role": "support_agent"},
+            json={"email": email, "password": password, "role": "customer"},
         )
         assert r.status_code == 201
         user_id = r.json()["id"]
@@ -408,7 +408,7 @@ class TestLogin:
             algorithms=[test_settings.jwt_algorithm],
         )
         assert payload["sub"] == user_id
-        assert payload["role"].upper() == "SUPPORT_AGENT"
+        assert payload["role"].upper() == "CUSTOMER"
         assert "exp" in payload
 
 

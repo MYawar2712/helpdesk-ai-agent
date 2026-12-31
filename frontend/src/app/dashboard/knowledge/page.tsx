@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState, Modal, Button } from "@/components/dashboard";
+import { DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState, Modal, Button } from "@/components/dashboard";
 
 interface Document {
   id: string;
@@ -106,11 +106,11 @@ export default function KnowledgePage() {
     } catch (err) { alert(err instanceof Error ? err.message : "Delete failed"); }
   };
 
-  if (loading) return <DashboardLayout><LoadingState message="Loading documents..." /></DashboardLayout>;
-  if (error) return <DashboardLayout><ErrorState message={error} onRetry={fetchDocuments} /></DashboardLayout>;
+  if (loading) return <><LoadingState message="Loading documents..." /></>;
+  if (error) return <><ErrorState message={error} onRetry={fetchDocuments} /></>;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div><h1 className="text-2xl font-bold text-gray-900">Knowledge Base</h1><p className="text-gray-600 mt-1">Manage knowledge documents</p></div>
@@ -120,7 +120,7 @@ export default function KnowledgePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <SearchInput value={search} onChange={setSearch} placeholder="Search documents..." />
             <FilterSelect label="Status" options={[{value:"",label:"All"},{value:"pending",label:"Pending"},{value:"processing",label:"Processing"},{value:"ready",label:"Ready"},{value:"failed",label:"Failed"}]} value={statusFilter} onChange={setStatusFilter} />
-            <div className="flex items-end"><label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label><select value={pageSize} onChange={(e)=>{setPageSize(Number(e.target.value));setPage(1);}} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label><select value={pageSize} onChange={(e)=>{setPageSize(Number(e.target.value));setPage(1);}} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></div>
           </div>
           <DataTable data={documents} columns={columns} keyExtractor={(d)=>d.id} emptyMessage="No documents found" />
           <Pagination currentPage={page} totalPages={Math.ceil(total/pageSize)} onPageChange={setPage} showPageSize pageSize={pageSize} onPageSizeChange={setPageSize} />
@@ -143,6 +143,6 @@ export default function KnowledgePage() {
           </form>
         </Modal>
         </div>
-      </DashboardLayout>
+      </>
   );
 }

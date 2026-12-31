@@ -45,6 +45,7 @@ from auth.dependencies import require_permission
 from auth.rbac import Permission
 from db.models import Conversation, Customer, Message, Ticket, User
 from db.session import get_db
+from guardrails.checks import check_input
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -319,11 +320,13 @@ def send_message(
         )
 
     # ── 3. Persist customer message ──────────────────────────────────────────
+    # A refused message can hold a card number, so only its redacted form is kept.
+    inbound = check_input(payload.content)
     customer_msg = Message(
         tenant_id=conv.tenant_id,
         conversation_id=conv.id,
         sender_type="CUSTOMER",
-        content=payload.content,
+        content=payload.content if inbound.allowed else inbound.redacted_text,
     )
     db.add(customer_msg)
     db.commit()

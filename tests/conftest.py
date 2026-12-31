@@ -6,6 +6,7 @@ prefixed with ``sa_`` so they never collide with the per-file ``test_settings`` 
 locally.
 """
 
+import os
 import sys
 from collections.abc import Generator
 from pathlib import Path
@@ -14,6 +15,17 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+
+# The app refuses to start without these; tests must not need real ones. CI passes
+# unset secrets as empty strings, so empty counts as missing.
+for name, placeholder in {
+    "JWT_SECRET_KEY": "test-only-secret-key-that-is-long-enough",
+    "LLM_API_KEY": "test-only-key",
+}.items():
+    if not os.environ.get(name):
+        os.environ[name] = placeholder
+if not os.environ.get("LLM_MODEL"):
+    os.environ.pop("LLM_MODEL", None)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"

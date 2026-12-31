@@ -251,6 +251,9 @@ async def simulator_conversations(
     current_user: User = _RequireConversationRead,
 ) -> dict[str, Any]:
     """Return stored simulator conversations for a customer."""
+    # The simulator store has no company column, so company staff can't use it.
+    if current_user.role.upper() in (Role.TENANT_ADMIN.value, Role.SUPPORT_AGENT.value):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not available to staff.")
     customer_id = _resolve_customer_id(current_user, customer_id)
     conv_repo = getattr(request.app.state, "conv_repository", None)
     if conv_repo is None:

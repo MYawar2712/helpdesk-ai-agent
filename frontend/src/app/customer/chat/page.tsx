@@ -66,7 +66,7 @@ export default function CustomerChatPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">
-                {selectedConversation?.subject || "Select a conversation"}
+                {selectedConversation ? selectedConversation.subject || "New conversation" : "Select a conversation"}
               </h1>
               <p className="text-sm text-gray-500">
                 {isCustomer ? "Customer" : user.role} • {user.email}
@@ -81,7 +81,7 @@ export default function CustomerChatPage() {
         {/* Chat Area */}
         <div className="flex-1 flex flex-col min-h-0">
           {selectedConversation ? (
-            msgLoading ? (
+            msgLoading && conversation?.conversation_id !== selectedConversation?.conversation_id ? (
               <div className="flex-1 flex items-center justify-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
               </div>

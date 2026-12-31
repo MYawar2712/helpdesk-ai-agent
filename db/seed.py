@@ -100,6 +100,8 @@ def initialize_database(connection: sqlite3.Connection) -> None:
     for column, statement in {
         "service_area": "ALTER TABLE jobs ADD COLUMN service_area TEXT",
         "required_skill": "ALTER TABLE jobs ADD COLUMN required_skill TEXT",
+        "tenant_id": "ALTER TABLE jobs ADD COLUMN tenant_id TEXT",
+        "updated_at": "ALTER TABLE jobs ADD COLUMN updated_at TEXT",
     }.items():
         if column not in job_columns:
             connection.execute(statement)

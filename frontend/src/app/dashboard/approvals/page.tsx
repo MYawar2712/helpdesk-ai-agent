@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, FilterSelect, Pagination, LoadingState, ErrorState, Modal } from "@/components/dashboard";
+import { DataTable, StatusBadge, FilterSelect, Pagination, LoadingState, ErrorState, Modal } from "@/components/dashboard";
 
 interface Approval {
   id: string;
@@ -56,11 +56,10 @@ export default function ApprovalsPage() {
       if (statusFilter) params.append("status", statusFilter);
       const data = await api.request<Approval[]>(`/approvals?${params}`);
       // Apply client-side filtering and pagination
-      let filtered = data;
-      setTotal(filtered.length);
+      setTotal(data.length);
       const start = (page - 1) * pageSize;
       const end = start + pageSize;
-      setApprovals(filtered.slice(start, end));
+      setApprovals(data.slice(start, end));
       setError(null);
     } catch (err) { setError(err instanceof Error ? err.message : "Failed to load approvals"); }
     finally { setLoading(false); }
@@ -68,17 +67,6 @@ export default function ApprovalsPage() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { fetchApprovals(); }, [page, pageSize, statusFilter]);
-
-  const columns = [
-    { key: "id", header: "ID", render: (a: Approval) => <code className="text-sm">{a.id}</code> },
-    { key: "action_type", header: "Action" },
-    { key: "resource_type", header: "Resource" },
-    { key: "resource_id", header: "Resource ID", render: (a: Approval) => a.resource_id ? <code className="text-sm">{a.resource_id}</code> : "—" },
-    { key: "risk_level", header: "Risk" },
-    { key: "status", header: "Status", render: (a: Approval) => <StatusBadge status={a.status} /> },
-    { key: "requested_by", header: "Requested By" },
-    { key: "created_at", header: "Created", render: (a: Approval) => new Date(a.created_at).toLocaleString() },
-  ];
 
   const handleApproveClick = (approval: Approval) => {
     if (approval.status === "PENDING") {
@@ -120,20 +108,20 @@ export default function ApprovalsPage() {
     finally { setSubmitting(false); }
   };
 
-  if (loading) return <DashboardLayout><LoadingState message="Loading approvals..." /></DashboardLayout>;
-  if (error) return <DashboardLayout><ErrorState message={error} onRetry={fetchApprovals} /></DashboardLayout>;
+  if (loading) return <><LoadingState message="Loading approvals..." /></>;
+  if (error) return <><ErrorState message={error} onRetry={fetchApprovals} /></>;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div><h1 className="text-2xl font-bold text-gray-900">Approvals</h1><p className="text-gray-600 mt-1">Review and decide on pending approval requests</p></div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <FilterSelect label="Status" options={[{value:"",label:"All"},{value:"PENDING",label:"Pending"},{value:"APPROVED",label:"Approved"},{value:"REJECTED",label:"Rejected"},{value:"CANCELLED",label:"Cancelled"},{value:"EXPIRED",label:"Expired"},{value:"EXECUTED",label:"Executed"},{value:"FAILED",label:"Failed"}]} value={statusFilter} onChange={setStatusFilter} />
-            <div className="flex items-end"><label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label><select value={pageSize} onChange={(e)=>{setPageSize(Number(e.target.value));setPage(1);}} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label><select value={pageSize} onChange={(e)=>{setPageSize(Number(e.target.value));setPage(1);}} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></div>
           </div>
           <DataTable data={approvals} columns={[
-            {key:"id",header:"ID",render:(a:Approval)=><code className="text-sm">{a.id}</code>},
+            {key:"id",header:"ID",render:(a:Approval)=><code className="text-sm" title={a.id}>{a.id.slice(0, 8)}</code>},
             {key:"action_type",header:"Action"},
             {key:"resource_type",header:"Resource"},
             {key:"resource_id",header:"Resource ID",render:(a:Approval)=>a.resource_id?<code className="text-sm">{a.resource_id}</code>:"—"},
@@ -145,8 +133,8 @@ export default function ApprovalsPage() {
           <Pagination currentPage={page} totalPages={Math.ceil(total/pageSize)} onPageChange={setPage} showPageSize pageSize={pageSize} onPageSizeChange={setPageSize} />
         </div>
 
-        <Modal isOpen={showApproveModal} onClose={()=>setShowApproveModal(false)} title="Approve Request" size="sm">
-          <p className="text-gray-600">Are you sure you want to approve this request?</p>
+        <Modal isOpen={showApproveModal} onClose={()=>setShowApproveModal(false)} title="Review Request" size="sm">
+          <p className="text-gray-600">Approve this action to run it, or reject it to stop it.</p>
           <div className="mt-4 p-4 bg-gray-50 rounded-lg text-sm">
             <p><strong>Action:</strong> {selectedApproval?.action_type}</p>
             <p><strong>Resource:</strong> {selectedApproval?.resource_type} {selectedApproval?.resource_id||""}</p>
@@ -155,6 +143,7 @@ export default function ApprovalsPage() {
           </div>
           <div className="mt-6 flex justify-end gap-3">
             <button onClick={()=>setShowApproveModal(false)} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+            <button onClick={()=>{if(selectedApproval){setShowApproveModal(false);handleRejectClick(selectedApproval);}}} className="px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50">Reject</button>
             <button onClick={handleApprove} disabled={submitting} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50">{submitting?"Approving...":"Approve"}</button>
           </div>
         </Modal>
@@ -171,6 +160,6 @@ export default function ApprovalsPage() {
           </div>
         </Modal>
         </div>
-      </DashboardLayout>
+      </>
   );
 }

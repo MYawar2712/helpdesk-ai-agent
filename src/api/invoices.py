@@ -40,6 +40,7 @@ def list_invoices(
     page_size: int = Query(default=20, ge=1, le=100),
     status_filter: str | None = Query(default=None, alias="status"),
     customer_id: str | None = Query(default=None),
+    search: str | None = Query(default=None, description="Search by ID or customer"),
     job_id: str | None = Query(default=None),
 ) -> PaginatedResponse[InvoiceResponse]:
     """List invoices scoped to current_user's tenant."""
@@ -58,6 +59,12 @@ def list_invoices(
         query = query.where(Invoice.customer_id == customer_id)
     if job_id:
         query = query.where(Invoice.job_id == job_id)
+
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(
+            Invoice.id.ilike(pattern) | Invoice.customer_id.ilike(pattern)
+        )
 
     count_query = select(func.count()).select_from(query.subquery())
     total = db.scalar(count_query) or 0

@@ -42,6 +42,7 @@ def list_tickets(
     intent_filter: str | None = Query(default=None, alias="intent"),
     assigned_to: str | None = Query(default=None),
     customer_id: str | None = Query(default=None),
+    search: str | None = Query(default=None, description="Search by ID or customer"),
 ) -> PaginatedResponse[TicketResponse]:
     """List tickets belonging to current_user's tenant."""
     t_id = current_user.tenant_id
@@ -63,6 +64,12 @@ def list_tickets(
         query = query.where(Ticket.handled_by == assigned_to)
     if customer_id:
         query = query.where(Ticket.customer_id == customer_id)
+
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(
+            Ticket.id.ilike(pattern) | Ticket.customer_id.ilike(pattern)
+        )
 
     count_query = select(func.count()).select_from(query.subquery())
     total = db.scalar(count_query) or 0

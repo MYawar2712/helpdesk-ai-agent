@@ -28,9 +28,14 @@ RUN pip install --no-cache-dir -e .
 # models/ — pre-trained ticket classifier (ticket_classifier.joblib)
 # prompts/ — prompt templates used by the LangChain chains
 # db/      — schema.sql and seed.py; SQLite database is created at startup
+# static/  — test page served by the API
+# alembic/ — database migrations
 COPY models/ ./models/
 COPY prompts/ ./prompts/
-COPY db/schema.sql db/seed.py ./db/
+COPY db/schema.sql db/seed.py db/seed_demo.py ./db/
+COPY static/ ./static/
+COPY alembic.ini ./
+COPY alembic/ ./alembic/
 
 # Ensure the db directory exists so SQLite can create the database file.
 RUN mkdir -p /app/db

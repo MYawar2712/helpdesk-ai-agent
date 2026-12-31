@@ -14,8 +14,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#features">Features</a> ·
   <a href="#security-design">Security</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#project-status">Status</a>
+  <a href="#quick-start">Quick start</a>
 </p>
 
 Helpdesk AI Agent handles customer support for field-service companies such as heating, cooling and
@@ -24,6 +23,12 @@ A team of AI agents works out what they need, and risky actions wait for a staff
 
 The main design idea is to **treat the AI as untrusted**. It can suggest an action, but ordinary
 code decides whether that action is allowed.
+
+<p align="center">
+  <img src="docs/assets/chat.png" alt="Customer chat: a job status question, then a cancellation sent for approval and confirmed" width="49%">
+  <img src="docs/assets/approval.png" alt="Staff dashboard: reviewing the cancellation, with Approve and Reject buttons" width="49%">
+</p>
+<p align="center"><em>A customer asks to cancel a job, and staff approve it from the dashboard. Sample data.</em></p>
 
 ## How it works
 
@@ -59,13 +64,18 @@ flowchart LR
 | **Multiple companies** | Each company has separate data, AI settings and documents |
 | **Staff dashboard** | Tickets, jobs, customers, engineers, invoices, approvals and audit logs |
 | **Customer chat** | Signed-in customers can hold and return to conversations |
+| **Safety checks** | Prompt-injection attempts and card numbers are stopped before they reach an agent |
 | **MCP server** | Makes job lookups available to other AI tools |
 
 ## Security design
 
-- **Company data stays separate.** The company is taken from the signed-in user, never from the
-  request or the AI.
-- **Role-based access.** Five roles with specific permissions, checked on the server.
+- **Company data stays separate.** In the dashboard and chat, the company is taken from the
+  signed-in user, never from the request or the AI.
+- **Role-based access.** Five roles with specific permissions, checked on the server. Signing up only
+  ever creates a customer account; staff accounts are created by an administrator.
+- **Messages are checked both ways.** Unsafe requests are refused, personal data such as emails and
+  phone numbers is hidden from the AI, and replies are checked before they're sent
+  ([checks.py](src/guardrails/checks.py)).
 - **Approval rules live in code.** A company can require more approvals but can't remove the
   built-in ones. Unknown actions always need approval
   ([approval_policy.py](src/agents/approval_policy.py)).
@@ -80,12 +90,14 @@ The full reasoning is in the [architecture document](docs/production-helpdesk-ar
 | Layer | Technology |
 |---|---|
 | Agents | LangGraph, LangChain, any OpenAI-compatible model |
-| API | Python 3.11, FastAPI, Pydantic, SQLAlchemy |
+| API | Python 3.11, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Database | PostgreSQL or SQLite |
 | Search | Chroma |
 | Background jobs | Celery, Redis |
 | Machine learning | scikit-learn ticket classifier |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| Quality | pytest, Ruff, PromptFoo, LangSmith |
+| Quality | pytest, Ruff, PromptFoo, LangSmith, GitHub Actions |
+| Packaging | Docker |
 
 ## Quick start
 
@@ -104,33 +116,14 @@ cp .env.example .env
 
 **2. Edit `.env`**
 
-Set `LLM_API_KEY`, and set `LANGCHAIN_TRACING_V2=false` unless you use LangSmith. Then add:
+Set `LLM_API_KEY` and replace the `JWT_SECRET_KEY` placeholder with a long random string. The default
+database is a local SQLite file; for PostgreSQL, change `DATABASE_URL`.
+
+**3. Create the database and demo company**
 
 ```bash
-JWT_SECRET_KEY=replace-with-a-long-random-string
-DATABASE_URL=sqlite:///db/app.sqlite3
-```
-
-**3. Create the database and demo accounts**
-
-```bash
-export PYTHONPATH=src            # Windows PowerShell: $env:PYTHONPATH="src"
-python -c "
-from core.security import hash_password
-from db.models import Customer, Tenant, User
-from db.session import _SessionLocal, create_tables
-
-create_tables()
-db = _SessionLocal()
-db.add(Tenant(id='demo', name='Demo Company', slug='demo'))
-db.commit()
-db.add(Customer(id='c1', tenant_id='demo', name='Sam Lee', email='customer@example.com', phone='555-0100'))
-db.commit()
-pw = hash_password('demo-password')
-db.add(User(tenant_id='demo', email='admin@example.com', password_hash=pw, role='TENANT_ADMIN'))
-db.add(User(tenant_id='demo', customer_id='c1', email='customer@example.com', password_hash=pw, role='CUSTOMER'))
-db.commit()
-"
+alembic upgrade head
+python db/seed_demo.py
 ```
 
 **4. Start the API**
@@ -152,7 +145,19 @@ npm run dev
 Open <http://localhost:3000> and sign in with the password `demo-password`:
 
 - `admin@example.com` opens the staff dashboard
-- `customer@example.com` opens the customer chat
+- `ada@example.com` opens the customer chat
+
+Try asking for the status of `job-6`, then ask to cancel it and approve the request as the admin.
+
+### Run the API with Docker
+
+This uses the PostgreSQL database set in `DATABASE_URL`:
+
+```bash
+docker build -t helpdesk-ai-agent .
+docker run --rm --env-file .env helpdesk-ai-agent sh -c "alembic upgrade head && python db/seed_demo.py"
+docker run --rm -p 8000:8000 --env-file .env helpdesk-ai-agent
+```
 
 ## Tests and evaluation
 
@@ -161,7 +166,7 @@ pytest
 ruff check .
 ```
 
-The suite has 650 tests. The [eval](eval/README.md) folder adds a golden dataset, 22 adversarial
+The suite has 679 tests, run on every push together with linting and a Docker build. The [eval](eval/README.md) folder adds a golden dataset, 22 adversarial
 cases and a side-by-side comparison of three prompt versions.
 
 ## Project structure
@@ -177,16 +182,5 @@ mcp_server/      MCP server and client
 eval/            Evaluation datasets and runners
 frontend/        Next.js dashboard and customer chat
 ```
-
-## Project status
-
-This is a working prototype, not a production deployment. Next steps:
-
-- Fix 14 failing tests in job creation and approvals; most fail because the demo
-  database is missing a newer column
-- Apply the personal-data and prompt-injection checks to signed-in chat; they currently cover only
-  the older single-agent path
-- Require an invitation for staff accounts, which can currently be self-registered
-- Repair the PostgreSQL migrations and the Docker image
 
 Detailed build notes are in [docs/REFERENCE.md](docs/REFERENCE.md).

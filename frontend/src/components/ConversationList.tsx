@@ -72,7 +72,7 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
                     </p>
                   </div>
                   {expanded === conv.conversation_id && (
-                    <span className="text-blue-600">&BlackTriangledown;</span>
+                    <span className="text-blue-600">▾</span>
                   )}
                 </div>
                 {expanded === conv.conversation_id && (

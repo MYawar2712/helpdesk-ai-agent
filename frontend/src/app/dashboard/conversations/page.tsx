@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { DashboardLayout, DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState } from "@/components/dashboard";
+import { DataTable, StatusBadge, SearchInput, FilterSelect, Pagination, LoadingState, ErrorState, Modal } from "@/components/dashboard";
 
 interface Conversation {
   conversation_id: string;
@@ -13,6 +13,12 @@ interface Conversation {
   status: string;
   created_at: string;
   updated_at: string;
+}
+
+interface Message {
+  message_id: string;
+  sender_type: string;
+  content: string;
 }
 
 const STATUS_OPTIONS = [
@@ -30,6 +36,16 @@ export default function ConversationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [messages, setMessages] = useState<Message[] | null>(null);
+
+  const openConversation = async (conv: Conversation) => {
+    try {
+      const detail = await api.request<{ messages: Message[] }>(`/chat/conversations/${conv.conversation_id}`);
+      setMessages(detail.messages);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load conversation");
+    }
+  };
 
   const fetchConversations = async () => {
     try {
@@ -68,8 +84,8 @@ export default function ConversationsPage() {
   }, [page, pageSize, search, statusFilter]);
 
   const columns = [
-    { key: "conversation_id", header: "ID", render: (c: Conversation) => <code className="text-sm">{c.conversation_id}</code> },
-    { key: "subject", header: "Subject" },
+    { key: "conversation_id", header: "ID", render: (c: Conversation) => <code className="text-sm" title={c.conversation_id}>{c.conversation_id.slice(0, 8)}</code> },
+    { key: "subject", header: "Subject", render: (c: Conversation) => c.subject || "New conversation" },
     { key: "status", header: "Status", render: (c: Conversation) => <StatusBadge status={c.status} /> },
     { key: "customer_id", header: "Customer" },
     { key: "ticket_id", header: "Ticket", render: (c: Conversation) => c.ticket_id ? <code className="text-sm">{c.ticket_id}</code> : "—" },
@@ -79,24 +95,24 @@ export default function ConversationsPage() {
 
   if (loading) {
     return (
-      <DashboardLayout>
+      <>
         <LoadingState message="Loading conversations..." />
-      </DashboardLayout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <DashboardLayout>
+      <>
         <ErrorState message={error} onRetry={fetchConversations} />
-      </DashboardLayout>
+      </>
     );
   }
 
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -109,7 +125,7 @@ export default function ConversationsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <SearchInput value={search} onChange={setSearch} placeholder="Search conversations..." />
             <FilterSelect label="Status" options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
-            <div className="flex items-end">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Page Size</label>
               <select
                 value={pageSize}
@@ -132,7 +148,7 @@ export default function ConversationsPage() {
             columns={columns}
             keyExtractor={(c) => c.conversation_id}
             emptyMessage="No conversations found"
-            onRowClick={(conv) => window.open(`/dashboard/conversations/${conv.conversation_id}`, "_blank")}
+            onRowClick={openConversation}
           />
 
           <Pagination
@@ -144,7 +160,19 @@ export default function ConversationsPage() {
             onPageSizeChange={setPageSize}
           />
         </div>
+
+        <Modal isOpen={messages !== null} onClose={() => setMessages(null)} title="Conversation" size="lg">
+          <div className="space-y-3">
+            {messages?.length === 0 && <p className="text-gray-600">No messages yet</p>}
+            {messages?.map((m) => (
+              <div key={m.message_id} className={`rounded-lg p-3 text-sm ${m.sender_type === "CUSTOMER" ? "bg-gray-100" : "bg-blue-50"}`}>
+                <p className="font-medium text-gray-900">{m.sender_type === "CUSTOMER" ? "Customer" : "AI agent"}</p>
+                <p className="mt-1 whitespace-pre-wrap text-gray-700">{m.content}</p>
+              </div>
+            ))}
+          </div>
+        </Modal>
       </div>
-      </DashboardLayout>
+      </>
   );
 }
